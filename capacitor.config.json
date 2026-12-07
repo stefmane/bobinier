@@ -1,0 +1,6 @@
+{
+  "appId": "fr.stefmane3d.bobinier",
+  "appName": "Bobinier",
+  "webDir": "www",
+  "android": { "backgroundColor": "#fbfaf7" }
+}

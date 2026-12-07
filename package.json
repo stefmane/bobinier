@@ -1,0 +1,36 @@
+{
+  "name": "bobinier",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Suivi des bobines de filament pour imprimantes Bambu Lab (nom provisoire).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --no-warnings --env-file-if-exists=.env src/server.js",
+    "demo": "node --no-warnings --env-file-if-exists=.env src/server.js --demo",
+    "fake-printer": "node --no-warnings tools/fake-printer.js",
+    "test": "node --no-warnings --test test/*.test.js",
+    "build:app": "node scripts/build-app.mjs",
+    "test:app": "node scripts/build-app.mjs && python3 e2e/app.py",
+    "android": "node scripts/build-app.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.3.8",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/share": "^8.0.3",
+    "basic-ftp": "5.0.5",
+    "fflate": "0.8.2",
+    "mqtt": "5.10.1",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.3.8",
+    "@capacitor/cli": "^8.3.8",
+    "aedes": "0.51.3",
+    "axe-core": "^4.10.2",
+    "esbuild": "^0.28.2"
+  }
+}

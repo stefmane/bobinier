@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bobinier</title>
+<meta name="claude:search" content="Gestionnaire de bobines de filament pour imprimante 3D Bambu Lab A1 avec AMS Lite. On charge des bobines dans les emplacements, on simule une impression qui décompte les grammes, on recale par pesée et on annule une erreur depuis le journal. Interface claire papier et vert pétrole, bobines dessinées en anneaux qui se vident. Inventaire de filament, suivi de consommation.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCb2JpbmllciI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMwZjZiNjMiLz4KICA8cmVjdCB4PSIxNSIgeT0iOSIgd2lkdGg9IjgiIGhlaWdodD0iNDAiIHJ4PSI0IiBmaWxsPSIjZmJmYWY3Ii8+CiAgPGNpcmNsZSBjeD0iMzUiIGN5PSIzNyIgcj0iMTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiZmFmNyIgc3Ryb2tlLW9wYWNpdHk9Ii4yOCIgc3Ryb2tlLXdpZHRoPSI4Ii8+CiAgPHBhdGggZD0iTTM1IDIzIEExNCAxNCAwIDEgMSAyMS43IDQxLjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiZmFmNyIgc3Ryb2tlLXdpZHRoPSI4Ii8+CiAgPGNpcmNsZSBjeD0iMzUiIGN5PSIzNyIgcj0iMy4yIiBmaWxsPSIjZmJmYWY3Ii8+Cjwvc3ZnPgo=">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0f6b63">
+<link rel="apple-touch-icon" href="/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, atelier : calme, précis, outil qu'on garde ouvert à côté de l'imprimante
+   IDEA le panneau de l'AMS Lite vu de face : 4 emplacements + support externe, chaque bobine montre ce qui reste
+   PICTURE anneaux de bobine dessinés en SVG, arc = filament restant, grammes au centre, cadenas si l'emplacement est verrouillé
+   COLOUR papier #fbfaf7, encre #1c1a16, vert pétrole #0f6b63 (accent), rouge #b42318 pour « presque vide »
+   TYPE Manrope 800 titres + Manrope 500 texte, chiffres tabulaires
+   LAYOUT laptop : panneau AMS pleine largeur sous le titre, puis bibliothèque + journal en 2 colonnes ; téléphone : titre, AMS, bibliothèque, journal */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#14130f);--surface:light-dark(#f2f0ea,#1e1c17);--border:light-dark(#e2ded4,#34312a);--input:light-dark(#857f72,#8f897c);--ink:light-dark(#1c1a16,#f3f1ea);--muted:light-dark(#5c574d,#b5afa2);--accent:light-dark(#0f6b63,#5cc2b6);--soft:light-dark(#dcece9,#173a36);--on:light-dark(#fff,#0b1f1c);--danger:light-dark(#b42318,#ff8a7a);--warn:light-dark(#8a5300,#f0b45a);--card:light-dark(#fff,#191813)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1,h2,h3{margin:0;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--input);background:var(--card);cursor:pointer;font-weight:700}
+.btn:hover{background:var(--surface)}.btn.pri{background:var(--accent);color:var(--on);border-color:var(--accent)}.btn.pri:hover{filter:brightness(1.08)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.slot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(32px,5vw,46px);font-weight:800}
+.top p{margin:6px 0 0;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--soft);color:var(--accent);font-weight:700;font-size:14px}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.pill.off{background:var(--surface);color:var(--muted)}.pill.off i{background:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.sample{font-size:13px;color:var(--muted);margin-top:10px}
+.tools{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:4px}
+.tools label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--muted)}
+.tools select{min-height:44px;border-radius:10px;border:1px solid var(--input);background:var(--card);padding:0 10px;font-size:15px;color:var(--ink);max-width:190px}
+.lnk{display:block;background:none;border:0;padding:0;margin:0;cursor:pointer;font-weight:700;font-size:15px;text-align:left;color:inherit;line-height:1.3}
+.lnk:hover{text-decoration:underline}.lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cat{list-style:none;margin:0 0 18px;padding:0}.cat li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+.cat .sw{width:24px;height:24px}.cat small{display:block;color:var(--muted);font-size:13px}
+.seg{display:flex;gap:6px;margin-bottom:14px}.seg button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.cols{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cols input[type=color]{width:52px;min-height:44px;padding:4px;border-radius:10px;border:1px solid var(--input);background:var(--card)}
+textarea{font:inherit;min-height:70px;padding:10px 12px;border-radius:12px;border:1px solid var(--input);background:var(--card);width:100%;color:inherit;font-size:16px}
+</style>
+<header class="band top">
+  <div>
+    <span class="pill" id="pill"><i></i>Chargement…</span>
+    <h1 style="margin-top:12px;display:flex;align-items:center;gap:12px"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCb2JpbmllciI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMwZjZiNjMiLz4KICA8cmVjdCB4PSIxNSIgeT0iOSIgd2lkdGg9IjgiIGhlaWdodD0iNDAiIHJ4PSI0IiBmaWxsPSIjZmJmYWY3Ii8+CiAgPGNpcmNsZSBjeD0iMzUiIGN5PSIzNyIgcj0iMTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiZmFmNyIgc3Ryb2tlLW9wYWNpdHk9Ii4yOCIgc3Ryb2tlLXdpZHRoPSI4Ii8+CiAgPHBhdGggZD0iTTM1IDIzIEExNCAxNCAwIDEgMSAyMS43IDQxLjMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiZmFmNyIgc3Ryb2tlLXdpZHRoPSI4Ii8+CiAgPGNpcmNsZSBjeD0iMzUiIGN5PSIzNyIgcj0iMy4yIiBmaWxsPSIjZmJmYWY3Ii8+Cjwvc3ZnPgo=" alt="" width="44" height="44" style="border-radius:10px">Bobinier</h1>
+    <p>Ce qui reste sur chaque bobine, sans les peser à chaque impression.</p>
+  </div>
+  <div class="acts">
+    <button class="btn" id="bAdd">Ajouter une bobine</button>
+    <button class="btn" id="bCat">Catalogue</button>
+    <button class="btn pri" id="bPrint">Saisir une impression</button>
+  </div>
+</header>
+
+<style>
+.ams{background:var(--surface);border-block:1px solid var(--border)}
+.ams .band{padding-block:clamp(20px,3vw,36px)}
+.amsHead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:16px}
+.amsHead h2{font-size:20px;font-weight:800}
+.amsHead span{color:var(--muted);font-size:14px}
+.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1.6vw,20px)}
+.slot{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;cursor:pointer;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.slot:hover{transform:translateY(-2px)}
+.slot.ext{border-style:dashed}
+.slot svg{width:100%;max-width:150px;aspect-ratio:1}
+.slot .lab{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px}
+.slot .nm{font-size:14px;line-height:1.3;min-height:2.6em}
+.slot .sub{font-size:13px;color:var(--muted)}
+.slot .low{color:var(--danger);font-weight:700}
+@media(max-width:760px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:420px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="ams" aria-labelledby="hAms">
+  <div class="band">
+    <div class="amsHead"><h2 id="hAms">Dans l'AMS Lite</h2><span>Cliquez sur un emplacement pour changer de bobine. Le cadenas empêche l'AMS d'écraser votre choix.</span></div>
+    <div class="slots" id="slots"></div>
+    <div class="sample" id="impMsg"></div>
+  </div>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.secHead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.secHead h2{font-size:24px;font-weight:800}
+.search{min-height:44px;width:min(260px,100%);padding:0 14px;border-radius:12px;border:1px solid var(--input);background:var(--card);font-size:16px}
+.grp{margin:18px 0 6px;font-size:14px;font-weight:800;color:var(--muted);display:flex;justify-content:space-between}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(70px,120px) auto auto;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--border);margin-bottom:6px}
+.sw{width:28px;height:28px;border-radius:8px;border:1px solid var(--border)}
+.row b{display:block;font-size:15px;line-height:1.3}
+.row small{color:var(--muted);font-size:13px}
+.bar{height:8px;border-radius:99px;background:var(--surface);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar.lo i{background:var(--danger)}
+.g{font-weight:800;text-align:right}.g.lo{color:var(--danger)}
+.mini{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:transparent;cursor:pointer;font-weight:700;font-size:14px}
+.mini:hover{background:var(--surface)}
+.acts2{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:520px){.row{grid-template-columns:28px minmax(0,1fr) auto}.row .bar{grid-column:2/4;grid-row:2}.row .acts2{grid-column:1/-1;grid-row:3}.row .acts2 .mini{flex:1}.search{width:100%}.tools select{max-width:none}}
+.log{list-style:none;margin:0;padding:0}
+.log li{padding:12px 0;border-bottom:1px solid var(--border);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.log li.undone{opacity:.55;text-decoration:line-through}
+.log li.wait{background:var(--soft);border-radius:12px;padding:12px;border:0;margin-bottom:6px}
+.log .t{font-size:13px;color:var(--muted)}
+.log .d{font-weight:800}
+.empty{padding:20px;border:1px dashed var(--border);border-radius:12px;color:var(--muted);text-align:center}
+.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+</style>
+<main class="band main">
+  <section aria-labelledby="hLib">
+    <div class="secHead"><h2 id="hLib">Bibliothèque</h2><input class="search" id="q" type="search" placeholder="Rechercher : « vert », « PETG »…" aria-label="Rechercher une bobine"></div>
+    <div class="tools">
+      <label for="gB">Grouper<select id="gB"><option value="loc">par rangement</option><option value="fil">par filament</option><option value="mat">par matière</option><option value="aucun">sans groupe</option></select></label>
+      <label for="tB">Trier<select id="tB"><option value="restant">moins remplies</option><option value="recent">récentes</option><option value="nom">par nom</option><option value="id">par numéro</option></select></label>
+      <label for="mB">Matière<select id="mB"></select></label>
+      <label for="fB">Marque<select id="fB"></select></label>
+    </div>
+    <div id="lib"></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted)"><input type="checkbox" id="showArch"> Afficher les bobines archivées</label>
+  </section>
+  <aside aria-labelledby="hLog">
+    <div class="secHead"><h2 id="hLog">Journal</h2></div>
+    <ul class="log" id="log"></ul>
+    <div class="foot"><a class="btn" id="bExport" href="/api/export" download="bobinier-sauvegarde.json" style="display:inline-flex;align-items:center;text-decoration:none">Télécharger la sauvegarde</a><label class="btn" style="display:inline-flex;align-items:center">Restaurer<input type="file" id="fImport" accept="application/json" hidden></label></div>
+    <div class="sample" id="msg" role="status"></div>
+  </aside>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:color-mix(in srgb,#000 45%,transparent);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ov.on{display:flex}
+.dlg{background:var(--bg);border-radius:20px;padding:24px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.dlg h3{font-size:24px;font-weight:800;margin-bottom:6px}
+.dlg p{color:var(--muted);margin:0 0 14px;font-size:15px}
+.f{display:grid;gap:6px;margin-bottom:14px}
+.f label{font-weight:700;font-size:14px}
+.f input,.f select{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--input);background:var(--card);font-size:16px;width:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.res{background:var(--soft);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.res .big{font-size:40px;font-weight:800;line-height:1;color:var(--accent)}
+.dacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.chk{display:flex;gap:10px;align-items:center;font-weight:700;font-size:14px;margin-bottom:14px}
+.chk input{width:20px;height:20px}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dT"><div class="dlg" id="dlg"></div></div>
+
+<script>
+{
+let S={filaments:[],bobines:[],slots:{},journal:[],emplacements:[],imprimante:{}};
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
+const fil=b=>S.filaments.find(f=>f.id===b.f)||{fab:'',nom:'?',mat:'',c:['#888888'],tare:0};
+const sp=id=>S.bobines.find(x=>x.id===id);
+const rest=b=>b.restant;
+const pct=b=>b.init?b.restant/b.init:0;
+const nm=b=>{const f=fil(b);return (f.fab?f.fab+' ':'')+f.nom};
+const swatch=f=>f.c.length>1?'linear-gradient(135deg,'+f.c.map(col).join(',')+')':col(f.c[0]);
+const fmtT=t=>{const d=new Date(t);if(isNaN(d))return '';const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())};
+const lock='<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+const SLOTN={A1:'A1',A2:'A2',A3:'A3',A4:'A4',EXT:'Externe'};
+const ETATS={IDLE:'au repos',PREPARE:'préparation',RUNNING:'impression',PAUSE:'en pause',FINISH:'terminée',FAILED:'interrompue'};
+const flash=t=>{$('msg').textContent=t};
+
+async function api(meth,url,body,raw){
+  if(window.bobinierApi)return window.bobinierApi(meth,url,body,raw);
+  let r;try{r=await fetch(url,{method:meth,headers:raw?{'content-type':'application/octet-stream'}:{'content-type':'application/json'},body:raw?body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw new Error('Bobinier ne répond pas : vérifiez que le serveur est lancé.')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.erreur||'Erreur '+r.status);
+  return j;
+}
+async function charger(){try{S=await api('GET','/api/etat');draw()}catch(e){flash('Serveur injoignable : '+e.message)}}
+
+function ring(s){
+  const R=44,C=2*Math.PI*R;
+  if(!s)return '<svg viewBox="0 0 120 120" role="img" aria-label="Emplacement vide"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--border)" stroke-width="2" stroke-dasharray="4 6"/><text x="60" y="66" text-anchor="middle" font-size="15" font-weight="700" fill="var(--muted)">vide</text></svg>';
+  const f=fil(s),p=pct(s),lo=rest(s)<150,uid='g'+s.id;
+  const stops=f.c.map((c,i)=>'<stop offset="'+(f.c.length>1?i/(f.c.length-1):0)+'" stop-color="'+col(c)+'"/>').join('');
+  return '<svg viewBox="0 0 120 120" role="img" aria-label="'+esc(nm(s))+', '+Math.round(rest(s))+' grammes restants"><defs><linearGradient id="'+uid+'" x1="0" y1="0" x2="1" y2="1">'+stops+'</linearGradient></defs>'+
+  '<circle cx="60" cy="60" r="56" fill="var(--surface)" stroke="var(--border)"/>'+
+  '<circle cx="60" cy="60" r="'+R+'" fill="none" stroke="var(--border)" stroke-width="16"/>'+
+  '<circle cx="60" cy="60" r="'+R+'" fill="none" stroke="var(--input)" stroke-width="18" stroke-dasharray="'+(C*p).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 60 60)" opacity=".55"/>'+
+  '<circle cx="60" cy="60" r="'+R+'" fill="none" stroke="url(#'+uid+')" stroke-width="15" stroke-dasharray="'+(C*p).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 60 60)"/>'+
+  '<circle cx="60" cy="60" r="30" fill="var(--card)" stroke="var(--border)"/>'+
+  '<text x="60" y="62" text-anchor="middle" font-size="19" font-weight="800" fill="'+(lo?'var(--danger)':'var(--ink)')+'" style="font-variant-numeric:tabular-nums">'+Math.round(rest(s))+'</text>'+
+  '<text x="60" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="var(--muted)">grammes</text></svg>';
+}
+function drawPill(){
+  const i=S.imprimante||{},p=$('pill');
+  if(i.mode==='telephone'){p.className='pill';p.innerHTML='<i></i>Sur ce téléphone';$('impMsg').textContent='À la fin d\'une impression, touchez « Saisir une impression » : le fichier .3mf découpé remplit les grammes.';return}
+  if(i.configuree===false){p.className='pill off';p.innerHTML='<i></i>Imprimante non configurée';$('impMsg').textContent='Sans imprimante configurée, saisissez vos impressions avec « Saisir une impression » (un fichier .3mf découpé remplit les grammes).';return}
+  if(!i.connecte){p.className='pill off';p.innerHTML='<i></i>Imprimante déconnectée';$('impMsg').textContent="Vérifiez qu'elle est allumée, en mode réseau local, et l'adresse dans la configuration.";return}
+  p.className='pill';p.innerHTML='<i></i>Imprimante connectée · '+esc(ETATS[i.etat]||'en attente')+(i.etat==='RUNNING'&&i.progression!=null?' '+Math.round(i.progression)+' %':'');
+  $('impMsg').textContent=i.etat==='RUNNING'&&i.impression?'En cours : '+i.impression+(i.slotActif?' · emplacement '+SLOTN[i.slotActif]:''):'';
+}
+function drawSlots(){
+  $('slots').innerHTML=Object.keys(SLOTN).map(k=>{const o=S.slots[k]||{},s=o.s?sp(o.s):null;
+    return '<div class="slot'+(k==='EXT'?' ext':'')+'" tabindex="0" role="button" data-k="'+k+'" aria-label="Emplacement '+SLOTN[k]+'">'+
+    '<span class="lab">'+SLOTN[k]+(o.lock&&s?' <span title="Verrouillé" style="color:var(--accent);display:inline-flex">'+lock+'</span>':'')+'</span>'+ring(s)+
+    '<span class="nm">'+(s?esc(fil(s).nom):'Aucune bobine')+'</span>'+
+    '<span class="sub">'+(s?(rest(s)<150?'<span class="low">Presque vide</span>':esc(fil(s).mat)+' · '+Math.round(pct(s)*100)+' %'):'Cliquer pour charger')+'</span></div>'}).join('');
+}
+const GRP={loc:b=>b.arch?'Archivées':b.loc,fil:b=>nm(b),mat:b=>fil(b).mat,aucun:()=>''};
+const TRI={restant:(a,b)=>rest(a)-rest(b),recent:(a,b)=>String(b.derniere_utilisation||'').localeCompare(String(a.derniere_utilisation||'')),nom:(a,b)=>nm(a).localeCompare(nm(b),'fr'),id:(a,b)=>a.id-b.id};
+function remplirFiltre(id,valeurs,tous){const el=$(id),v=el.value;el.innerHTML='<option value="">'+tous+'</option>'+valeurs.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join('');if(!valeurs.includes(v))el.value=''}
+function drawLib(){
+  remplirFiltre('mB',[...new Set(S.filaments.map(f=>f.mat))].sort(),'toutes');
+  remplirFiltre('fB',[...new Set(S.filaments.map(f=>f.fab).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')),'toutes');
+  const q=$('q').value.trim().toLowerCase(),sa=$('showArch').checked,mat=$('mB').value,fab=$('fB').value,g=GRP[$('gB').value],t=TRI[$('tB').value];
+  if(!S.bobines.length){$('lib').innerHTML='<div class="empty">Aucune bobine pour l\'instant. Ouvrez le catalogue pour créer un filament, puis ajoutez vos bobines.'+(window.bobinierApi?'<div style="margin-top:12px"><button class="btn" id="bDemo">Essayer avec des bobines d\'exemple</button></div>':'')+'</div>';if($('bDemo'))$('bDemo').onclick=act(()=>api('POST','/api/demo'));return}
+  const list=S.bobines.filter(s=>(sa||!s.arch)&&(!mat||fil(s).mat===mat)&&(!fab||fil(s).fab===fab)&&(!q||(nm(s)+' '+fil(s).mat+' '+s.loc+' #'+s.id+' '+(s.lot||'')+' '+(s.commentaire||'')).toLowerCase().includes(q))).sort(t);
+  const groupes=[...new Set(list.map(g))];
+  $('lib').innerHTML=list.length?groupes.map(l=>{const it=list.filter(s=>g(s)===l);
+    return (l?'<div class="grp"><span>'+esc(l)+'</span><span class="num">'+it.length+' bobine'+(it.length>1?'s':'')+'</span></div>':'<div style="height:12px"></div>')+it.map(s=>{const f=fil(s),lo=rest(s)<150;
+      return '<div class="row"><span class="sw" style="background:'+swatch(f)+'"></span><div><button class="lnk" data-d="'+s.id+'">'+esc(f.nom)+'</button><small>#'+s.id+' · '+esc(f.fab)+' · '+esc(f.mat)+' · ≈ '+Math.round(s.metres)+' m</small></div>'+
+      '<div class="bar'+(lo?' lo':'')+'"><i style="width:'+(pct(s)*100).toFixed(1)+'%"></i></div><span class="g num'+(lo?' lo':'')+'">'+Math.round(rest(s))+' g</span>'+
+      '<div class="acts2"><button class="mini" data-w="'+s.id+'">Peser</button><button class="mini" data-a="'+s.id+'">'+(s.arch?'Désarchiver':'Archiver')+'</button></div></div>'}).join('')}).join('')
+    :'<div class="empty">Aucune bobine ne correspond. Changez la recherche ou les filtres.</div>';
+}
+function drawLog(){
+  $('log').innerHTML=S.journal.length?S.journal.map(e=>{
+    const wait=e.statut==='en_attente';
+    return '<li class="'+(e.statut==='annule'?'undone':'')+(wait?' wait':'')+'"><div><div class="t num">'+fmtT(e.t)+'</div><div>'+esc(e.txt)+'</div></div>'+
+     (wait?'<button class="mini" data-c="'+e.id+'">Confirmer</button>':e.annulable?'<button class="mini" data-u="'+e.id+'">Annuler</button>':'')+'</li>'}).join(''):'<li class="empty">Rien pour l\'instant.</li>';
+}
+const draw=()=>{drawPill();drawSlots();drawLib();drawLog()};
+
+const ov=$('ov'),dlg=$('dlg');let lastFocus=null;
+function open(html,bind){lastFocus=document.activeElement;dlg.innerHTML=html;ov.classList.add('on');bind();const f=dlg.querySelector('#fm input,#fm select,#fm textarea')||dlg.querySelector('button');if(f)f.focus()}
+function close(){ov.classList.remove('on');dlg.innerHTML='';if(lastFocus)lastFocus.focus()}
+ov.addEventListener('click',e=>{if(e.target===ov)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))close()});
+const cancel='<button class="btn" type="button" data-x>Annuler</button>';
+const err='<p id="dErr" role="alert" style="color:var(--danger);font-weight:700;margin:0 0 10px"></p>';
+const bindX=()=>dlg.querySelectorAll('[data-x]').forEach(b=>b.onclick=close);
+const soumettre=fn=>async e=>{e.preventDefault();const b=dlg.querySelector('.btn.pri');b.disabled=true;try{await fn();close();await charger()}catch(x){$('dErr').textContent=x.message;b.disabled=false}};
+const optsBobines=sel=>S.bobines.filter(s=>!s.arch).map(s=>{const ou=Object.keys(S.slots).find(k=>S.slots[k].s===s.id);return '<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>#'+s.id+' '+esc(nm(s))+' ('+Math.round(rest(s))+' g'+(ou&&s.id!==sel?', en '+SLOTN[ou]:'')+')</option>'}).join('');
+
+function slotDlg(k){
+  const o=S.slots[k]||{};
+  open('<h3 id="dT">Emplacement '+SLOTN[k]+'</h3><p>Choisissez la bobine qui est vraiment dans cet emplacement. Utile pour les bobines sans puce, que l\'AMS ne reconnaît pas.</p>'+err+
+   '<form id="fm"><div class="f"><label for="sSel">Bobine</label><select id="sSel"><option value="">Emplacement vide</option>'+optsBobines(o.s)+'</select></div>'+
+   '<p style="font-size:14px;margin:-6px 0 12px">Une bobine déjà chargée ailleurs sera déplacée ici.</p>'+
+   '<label class="chk"><input type="checkbox" id="sLock"'+(o.lock!==false?' checked':'')+'> Verrouiller : l\'AMS ne peut pas remplacer ce choix</label>'+
+   '<div class="dacts">'+cancel+'<button class="btn pri">Enregistrer</button></div></form>',()=>{bindX();
+   $('fm').onsubmit=soumettre(()=>api('PUT','/api/ams/'+k,{bobine_id:+$('sSel').value||null,verrouille:$('sLock').checked}))});
+}
+const eur=c=>c==null?'':(c/100).toFixed(2).replace('.',',');
+const centimes=v=>{v=String(v).trim().replace(',','.');return v===''?null:Math.round(parseFloat(v)*100)};
+const vide=v=>String(v).trim()===''?null:v;
+const date=t=>t?new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'jamais';
+function weighDlg(id,mode){
+  const s=sp(id),f=fil(s),lg=mode==='longueur';
+  open('<h3 id="dT">Recaler la bobine #'+s.id+'</h3><p>'+esc(nm(s))+'. '+(lg?'Entrez les mètres restants (compteur de l\'AMS, ou note sur la bobine).':'Posez la bobine sur la balance et entrez le poids affiché.')+'</p>'+
+   '<div class="seg" role="group" aria-label="Méthode"><button type="button" class="btn" id="mP" aria-pressed="'+!lg+'">Par pesée</button><button type="button" class="btn" id="mL" aria-pressed="'+lg+'">Par longueur</button></div>'+err+
+   '<form id="fm">'+(lg?'<div class="f"><label for="wM">Mètres restants</label><input id="wM" type="number" inputmode="decimal" min="0" step="0.1" value="'+s.metres+'"></div>'
+   :'<div class="two"><div class="f"><label for="wG">Poids brut (g)</label><input id="wG" type="number" inputmode="decimal" min="0" step="1" value="'+Math.round(rest(s)+s.tare)+'"></div>'+
+   '<div class="f"><label for="wT">Bobine vide (g)</label><input id="wT" type="number" min="0" step="1" value="'+s.tare+'"></div></div>')+
+   '<div class="res"><div class="big num" id="wR"></div><div id="wD" style="font-size:14px;color:var(--muted)"></div></div>'+
+   '<div class="dacts">'+cancel+'<button class="btn pri">Enregistrer</button></div></form>',()=>{bindX();
+   $('mP').onclick=()=>weighDlg(id,'poids');$('mL').onclick=()=>weighDlg(id,'longueur');
+   const calc=()=>lg?Math.min(s.init,(+$('wM').value||0)*f.g_par_m):Math.min(s.init,Math.max(0,(+$('wG').value||0)-(+$('wT').value||0)));
+   const upd=()=>{const r=calc(),d=r-rest(s);$('wR').textContent=Math.round(r)+' g restants';
+    $('wD').textContent=(lg?esc(f.mat)+' '+f.diametre+' mm à '+f.densite+' g/cm³ : '+f.g_par_m+' g par mètre · ':'')+'écart avec le suivi : '+(d>=0?'+':'')+Math.round(d)+' g'};
+   dlg.querySelectorAll('#fm input').forEach(i=>i.oninput=upd);upd();
+   $('fm').onsubmit=soumettre(()=>lg?api('POST','/api/bobines/'+id+'/longueur',{metres:$('wM').value})
+     :api('POST','/api/bobines/'+id+'/pesee',{poids_brut_g:$('wG').value,tare_g:+$('wT').value===s.tare?undefined:$('wT').value}))});
+}
+function ficheDlg(id){
+  const s=sp(id),f=fil(s);
+  open('<h3 id="dT">Bobine #'+s.id+'</h3><p>'+esc(nm(s))+' · <b class="num">'+Math.round(rest(s))+' g</b> restants (≈ '+Math.round(s.metres)+' m) · ajoutée le '+date(s.cree_le)+' · dernière impression : '+date(s.derniere_utilisation)+' · dernière pesée : '+date(s.derniere_pesee)+'</p>'+err+
+   '<form id="fm"><div class="f"><label for="bF">Filament</label><select id="bF">'+S.filaments.map(x=>'<option value="'+x.id+'"'+(x.id===s.f?' selected':'')+'>'+esc((x.fab?x.fab+' ':'')+x.nom)+' · '+esc(x.mat)+'</option>').join('')+'</select></div>'+
+   '<div class="two"><div class="f"><label for="bI">Filament neuf (g)</label><input id="bI" type="number" min="1" step="1" value="'+s.init+'"></div>'+
+   '<div class="f"><label for="bT">Bobine vide (g)</label><input id="bT" type="number" min="0" step="1" value="'+(s.tare_propre??'')+'" placeholder="'+f.tare+' g (filament)"></div></div>'+
+   '<div class="two"><div class="f"><label for="bL">Lot</label><input id="bL" value="'+esc(s.lot||'')+'"></div>'+
+   '<div class="f"><label for="bP">Prix (€)</label><input id="bP" inputmode="decimal" value="'+eur(s.prix_centimes)+'"></div></div>'+
+   '<div class="f"><label for="bR">Rangement</label><input id="bR" list="locs2" value="'+esc(s.loc)+'"><datalist id="locs2">'+S.emplacements.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>'+
+   '<div class="f"><label for="bC">Commentaire</label><textarea id="bC">'+esc(s.commentaire||'')+'</textarea></div>'+
+   '<div class="dacts"><button type="button" class="btn" id="bW">Recaler</button>'+cancel+'<button class="btn pri">Enregistrer</button></div></form>',()=>{bindX();
+   $('bW').onclick=()=>weighDlg(id);
+   $('fm').onsubmit=soumettre(()=>api('PATCH','/api/bobines/'+id,{filament_id:+$('bF').value,poids_initial_g:$('bI').value,tare_g:vide($('bT').value),
+     lot:$('bL').value,prix_centimes:centimes($('bP').value),rangement:$('bR').value,commentaire:$('bC').value}))});
+}
+function filDlg(fid){
+  const f=fid?S.filaments.find(x=>x.id===fid):null,cols=f?f.c.slice():['#e4a92a'];
+  open('<h3 id="dT">'+(f?'Modifier le filament':'Nouveau filament')+'</h3><p>'+(f?'Les changements valent pour toutes les bobines de ce filament.':'Une fiche par référence. Vous pourrez ensuite en ajouter autant de bobines que vous voulez.')+'</p>'+err+'<form id="fm">'+
+   '<div class="two"><div class="f"><label for="nFab">Marque</label><input id="nFab" list="fabs" required placeholder="Bambu Lab" value="'+esc(f?f.fab:'')+'"><datalist id="fabs">'+S.fabricants.map(x=>'<option value="'+esc(x.nom)+'">').join('')+'</datalist></div>'+
+   '<div class="f"><label for="nMat">Matière</label><input id="nMat" required value="'+esc(f?f.mat:'PLA')+'"></div></div>'+
+   '<div class="f"><label for="nNom">Nom</label><input id="nNom" required placeholder="PLA Basic Or" value="'+esc(f?f.nom:'')+'"></div>'+
+   '<div class="f"><span style="font-weight:700;font-size:14px" id="cLab">Couleurs (1 à 6)</span><div class="cols" id="cols" role="group" aria-labelledby="cLab"></div></div>'+
+   '<div class="f" id="sensF"><label for="nSens">Disposition des couleurs</label><select id="nSens"><option value="coaxial">dans l\'épaisseur du fil (soie bicolore)</option><option value="longitudinal"'+(f&&f.sens==='longitudinal'?' selected':'')+'>le long du fil (arc-en-ciel)</option></select></div>'+
+   '<div class="two"><div class="f"><label for="nDia">Diamètre (mm)</label><input id="nDia" type="number" min="1" max="3" step="0.01" value="'+(f?f.diametre:1.75)+'"></div>'+
+   '<div class="f"><label for="nDen">Densité (g/cm³)</label><input id="nDen" type="number" min="0.5" max="3" step="0.01" value="'+(f?f.densite:1.24)+'"></div></div>'+
+   '<div class="two"><div class="f"><label for="nNet">Poids net (g)</label><input id="nNet" type="number" min="1" step="1" value="'+(f?f.net??'':1000)+'"></div>'+
+   '<div class="f"><label for="nTare">Bobine vide (g)</label><input id="nTare" type="number" min="0" step="1" value="'+(f?f.tare_propre??'':'')+'" placeholder="'+(f?'marque : '+f.tare+' g':'selon la marque')+'"></div></div>'+
+   '<div class="two"><div class="f"><label for="nTb">Buse (°C)</label><input id="nTb" type="number" min="150" max="350" step="1" value="'+(f?.temp_buse??'')+'"></div>'+
+   '<div class="f"><label for="nTp">Plateau (°C)</label><input id="nTp" type="number" min="0" max="130" step="1" value="'+(f?.temp_plateau??'')+'"></div></div>'+
+   '<div class="two"><div class="f"><label for="nPx">Prix d\'une bobine (€)</label><input id="nPx" inputmode="decimal" value="'+eur(f?.prix_centimes)+'"></div>'+
+   '<div class="f"><label for="nCom">Commentaire</label><input id="nCom" value="'+esc(f?.commentaire||'')+'"></div></div>'+
+   '<div class="dacts">'+cancel+'<button class="btn pri">'+(f?'Enregistrer':'Créer')+'</button></div></form>',()=>{bindX();
+   const drawCols=()=>{$('cols').innerHTML=cols.map((c,i)=>'<input type="color" value="'+col(c)+'" data-i="'+i+'" aria-label="Couleur '+(i+1)+'">'+(cols.length>1?'<button type="button" class="mini" data-r="'+i+'" aria-label="Retirer la couleur '+(i+1)+'">×</button>':'')).join('')+(cols.length<6?'<button type="button" class="mini" id="addC">+ couleur</button>':'');
+     $('sensF').style.display=cols.length>1?'':'none';
+     $('cols').querySelectorAll('input').forEach(x=>x.oninput=()=>{cols[+x.dataset.i]=x.value});
+     $('cols').querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{cols.splice(+x.dataset.r,1);drawCols()});
+     if($('addC'))$('addC').onclick=()=>{cols.push('#3aa7d9');drawCols()}};
+   drawCols();
+   const corps=()=>({fabricant:$('nFab').value,nom:$('nNom').value,matiere:$('nMat').value,couleurs:cols,sens_couleurs:$('nSens').value,
+     diametre_mm:$('nDia').value,densite:$('nDen').value,poids_net_g:vide($('nNet').value),temp_buse:vide($('nTb').value),temp_plateau:vide($('nTp').value),
+     prix_centimes:centimes($('nPx').value),commentaire:$('nCom').value});
+   $('fm').onsubmit=soumettre(()=>f?api('PATCH','/api/filaments/'+f.id,{...corps(),tare_g:vide($('nTare').value)})
+     :api('POST','/api/filaments',{...corps(),tare_fabricant:vide($('nTare').value)??undefined}))});
+}
+function fabDlg(id){
+  const x=S.fabricants.find(y=>y.id===id);
+  open('<h3 id="dT">Fabricant</h3><p>La tare sert à toutes ses bobines, sauf si un filament ou une bobine en précise une autre.</p>'+err+'<form id="fm">'+
+   '<div class="f"><label for="kN">Nom</label><input id="kN" required value="'+esc(x.nom)+'"></div>'+
+   '<div class="f"><label for="kT">Bobine vide par défaut (g)</label><input id="kT" type="number" min="0" step="1" value="'+(x.tare??'')+'"></div>'+
+   '<div class="dacts">'+cancel+'<button class="btn pri">Enregistrer</button></div></form>',()=>{bindX();
+   $('fm').onsubmit=soumettre(()=>api('PATCH','/api/fabricants/'+id,{nom:$('kN').value,tare_defaut_g:vide($('kT').value)}))});
+}
+function catDlg(){
+  const nb=fid=>S.bobines.filter(b=>b.f===fid&&!b.arch).length;
+  open('<h3 id="dT">Catalogue</h3><p>Vos filaments et leurs fabricants.</p>'+
+   '<div class="secHead" style="margin:6px 0 4px"><h3 style="font-size:18px">Filaments</h3><button type="button" class="btn pri" id="cNew">Nouveau filament</button></div>'+
+   (S.filaments.length?'<ul class="cat">'+S.filaments.map(f=>'<li><span class="sw" style="background:'+swatch(f)+'"></span><div>'+esc(f.nom)+'<small>'+esc(f.fab)+' · '+esc(f.mat)+' · '+f.diametre+' mm · '+nb(f.id)+' bobine'+(nb(f.id)>1?'s':'')+'</small></div><button type="button" class="mini" data-ef="'+f.id+'">Modifier</button></li>').join('')+'</ul>':'<div class="empty" style="margin-bottom:18px">Aucun filament.</div>')+
+   '<h3 style="font-size:18px;margin-bottom:4px">Fabricants</h3>'+
+   (S.fabricants.length?'<ul class="cat">'+S.fabricants.map(x=>'<li><span></span><div>'+esc(x.nom)+'<small>bobine vide '+(x.tare!=null?x.tare+' g':'non renseignée')+' · '+x.nb_filaments+' filament'+(x.nb_filaments>1?'s':'')+'</small></div><button type="button" class="mini" data-eb="'+x.id+'">Modifier</button></li>').join('')+'</ul>':'<div class="empty">Aucun fabricant.</div>')+
+   '<div class="dacts"><button type="button" class="btn" data-x>Fermer</button></div>',()=>{bindX();
+   $('cNew').onclick=()=>filDlg();
+   dlg.querySelectorAll('[data-ef]').forEach(b=>b.onclick=()=>filDlg(+b.dataset.ef));
+   dlg.querySelectorAll('[data-eb]').forEach(b=>b.onclick=()=>fabDlg(+b.dataset.eb))});
+}
+function addDlg(){
+  if(!S.filaments.length){filDlg();return}
+  open('<h3 id="dT">Ajouter une bobine</h3><p>La tare de la marque est reprise automatiquement.</p>'+err+'<form id="fm">'+
+   '<div class="f"><label for="aF">Filament</label><select id="aF">'+S.filaments.map(f=>'<option value="'+f.id+'">'+esc((f.fab?f.fab+' ':'')+f.nom)+' · '+esc(f.mat)+'</option>').join('')+'</select></div>'+
+   '<div class="two"><div class="f"><label for="aW">Filament neuf (g)</label><input id="aW" type="number" min="1" step="1" value="1000"></div>'+
+   '<div class="f"><label for="aN">Nombre de bobines</label><input id="aN" type="number" min="1" max="50" step="1" value="1"></div></div>'+
+   '<div class="f"><label for="aL">Rangement</label><input id="aL" list="locs" value="Étagère"><datalist id="locs">'+S.emplacements.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist></div>'+
+   '<div class="dacts">'+cancel+'<button class="btn pri">Ajouter</button></div></form>',()=>{bindX();
+   $('fm').onsubmit=soumettre(()=>api('POST','/api/bobines',{filament_id:+$('aF').value,poids_initial_g:$('aW').value,nombre:$('aN').value,rangement:$('aL').value}))});
+}
+function printDlg(){
+  const ks=Object.keys(SLOTN).filter(k=>S.slots[k]&&S.slots[k].s);
+  if(!ks.length){flash('Chargez d\'abord une bobine dans un emplacement.');return}
+  open('<h3 id="dT">Saisir une impression</h3><p>Déposez le fichier .3mf découpé pour remplir les grammes, ou tapez-les.</p>'+err+'<form id="fm">'+
+   '<div class="f"><label for="p3">Fichier découpé (.3mf, facultatif)</label><input id="p3" type="file" style="padding:8px"></div>'+
+   '<div class="f"><label for="pN">Nom de l\'impression</label><input id="pN"></div>'+
+   ks.map(k=>{const s=sp(S.slots[k].s);return '<div class="f"><label for="p'+k+'">'+SLOTN[k]+' · '+esc(fil(s).nom)+' (g)</label><input id="p'+k+'" type="number" min="0" step="0.1" value="0"></div>'}).join('')+
+   '<div class="dacts">'+cancel+'<button class="btn pri">Décompter</button></div></form>',()=>{bindX();
+   $('p3').onchange=async()=>{const f=$('p3').files[0];if(!f)return;$('dErr').textContent='';
+     try{const r=await api('POST','/api/3mf',await f.arrayBuffer(),true);const pl=r.plaques[0];if(!$('pN').value)$('pN').value=f.name.replace(/(\.gcode)?\.3mf$/i,'');
+       ks.forEach(k=>$('p'+k).value=0);pl.proposition.parSlot.forEach(x=>{if($('p'+x.slot))$('p'+x.slot).value=x.g});
+       if(!pl.proposition.confiance)$('dErr').textContent='Vérifiez l\'association : '+pl.filaments.map(x=>x.g+' g '+x.couleur).join(', ');}
+     catch(x){$('dErr').textContent=x.message}};
+   $('fm').onsubmit=soumettre(()=>api('POST','/api/impressions',{nom:$('pN').value,parSlot:ks.map(k=>({slot:k,g:+$('p'+k).value||0}))}))});
+}
+function confirmDlg(id){
+  const e=S.journal.find(x=>x.id===id);const lignes=e.parts.length?e.parts:[{slot:null,g:0,bobine_id:null}];
+  open('<h3 id="dT">Confirmer l\'impression</h3><p>'+esc(e.txt)+'. Corrigez la bobine ou les grammes si besoin.</p>'+err+'<form id="fm">'+
+   lignes.map((l,i)=>'<div class="two"><div class="f"><label for="cB'+i+'">'+(l.slot?SLOTN[l.slot]+' · bobine':'Bobine')+'</label><select id="cB'+i+'"><option value="">—</option>'+optsBobines(l.bobine_id)+'</select></div>'+
+     '<div class="f"><label for="cG'+i+'">Grammes</label><input id="cG'+i+'" type="number" min="0" step="0.1" value="'+(l.g||0)+'"></div></div>').join('')+
+   '<div class="dacts">'+cancel+'<button class="btn pri">Décompter</button></div></form>',()=>{bindX();
+   $('fm').onsubmit=soumettre(()=>api('POST','/api/evenements/'+id+'/confirmer',{parts:lignes.map((l,i)=>({bobine_id:+$('cB'+i).value||null,g:+$('cG'+i).value||0,slot:l.slot}))}))});
+}
+const act=fn=>async()=>{try{await fn();await charger()}catch(x){flash(x.message)}};
+$('slots').addEventListener('click',e=>{const el=e.target.closest('.slot');if(el)slotDlg(el.dataset.k)});
+$('slots').addEventListener('keydown',e=>{const el=e.target.closest('.slot');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();slotDlg(el.dataset.k)}});
+$('lib').addEventListener('click',e=>{const w=e.target.closest('[data-w]'),a=e.target.closest('[data-a]'),d=e.target.closest('[data-d]');
+  if(d)ficheDlg(+d.dataset.d);
+  if(w)weighDlg(+w.dataset.w);
+  if(a){const s=sp(+a.dataset.a);act(()=>api('POST','/api/bobines/'+s.id+'/archiver',{archivee:!s.arch}))()}});
+$('log').addEventListener('click',e=>{const u=e.target.closest('[data-u]'),c=e.target.closest('[data-c]');
+  if(u)act(async()=>{await api('POST','/api/evenements/'+u.dataset.u+'/annuler');flash('Décompte annulé, les grammes sont rendus.')})();
+  if(c)confirmDlg(+c.dataset.c)});
+$('q').addEventListener('input',drawLib);['showArch','gB','tB','mB','fB'].forEach(i=>$(i).addEventListener('change',drawLib));
+$('bAdd').onclick=addDlg;$('bCat').onclick=catDlg;$('bPrint').onclick=printDlg;
+$('fImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{await api('POST','/api/import',await f.arrayBuffer(),true);flash('Sauvegarde restaurée.');await charger()}catch(x){flash(x.message)}e.target.value=''};
+if(window.bobinierApi)window.addEventListener('bobinier-change',()=>charger());
+else try{const es=new EventSource('/api/flux');es.onmessage=()=>charger()}catch(e){setInterval(charger,10000)}
+$('bExport').addEventListener('click',e=>{if(!window.bobinierExporter)return;e.preventDefault();window.bobinierExporter().then(()=>flash('Sauvegarde prête.')).catch(x=>flash('Sauvegarde impossible : '+x.message))});
+charger();
+}
+</script>
+</body>
+</html>

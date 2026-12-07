@@ -1,0 +1,11 @@
+{
+  "name": "Bobinier",
+  "short_name": "Bobinier",
+  "description": "Ce qui reste sur chaque bobine de filament.",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf7",
+  "theme_color": "#0f6b63",
+  "icons": [{ "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
